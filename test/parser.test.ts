@@ -103,6 +103,34 @@ test('breaking change parse', () => {
   expect(obj && obj.message).toBe('Testing');
 });
 
+test.each(['feat(api)!: drop v1', 'fix(api)!: drop v1', 'feat!: drop v1'])(
+  'parses a breaking subject %s',
+  (title) => {
+    expect(parser.parse('123\n' + title)).toMatchObject({
+      type: 'breaking',
+      component: title.includes('(api)') ? 'api' : '',
+      message: 'drop v1',
+    });
+  }
+);
+
+test('skips unmatched titles and types selected by a body line', () => {
+  expect(parser.parse('123\nfix:typo')).toBeNull();
+  expect(parser.parse('123\nchore(deps): bump foo\n\nfixes #12')).toBeNull();
+});
+
+test('a breaking footer can supply a section and override the message', () => {
+  const result = parser.parse('123\nchore: update\n\nBREAKING CHANGE: migrate');
+  expect(result).toMatchObject({type: 'breaking', message: 'migrate'});
+});
+
+test('skips a breaking entry if that section is not configured', () => {
+  const custom = new Config();
+  custom.set('types', {fix: {title: 'Fixes', regex: '^fix'}});
+  const input = '123\nfix: update\n\nBREAKING CHANGE: migrate';
+  expect(new Parser(custom).parse(input)).toBeNull();
+});
+
 test('long message parse', () => {
   let longMessage;
   longMessage =

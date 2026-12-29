@@ -63,9 +63,11 @@ export default class Parser {
 
     const titleMatch = commitObj.title.match(TITLE_REGEX);
     if (titleMatch) {
-      commitObj.type = this._config.getTypeByInput(titleMatch[1]);
-      commitObj.component = titleMatch[2] || '';
-      commitObj.message = titleMatch[3];
+      const [, type, component, separator, description] = titleMatch;
+      commitObj.type =
+        separator === '!:' ? 'breaking' : this._config.getTypeByInput(type);
+      commitObj.component = component || '';
+      commitObj.message = description;
       if (message) {
         commitObj.message += NEW_LINE + message;
       }
@@ -78,6 +80,9 @@ export default class Parser {
       commitObj.type = 'breaking';
       commitObj.message = breakingMatch[1];
     }
+
+    // git log --grep can match a body line without a recognized subject.
+    if (!Object.hasOwn(this._config.get('types'), commitObj.type)) return null;
 
     commitObj.message = commitObj.message.trim();
 
